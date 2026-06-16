@@ -15,6 +15,7 @@
 -module(gun_ws).
 
 -export([check_options/1]).
+-export([deflate_offer/1]).
 -export([select_extensions/3]).
 -export([select_protocol/2]).
 -export([name/0]).
@@ -78,6 +79,20 @@ do_check_options([{keepalive, infinity}|Opts]) ->
 	do_check_options(Opts);
 do_check_options([{keepalive, K}|Opts]) when is_integer(K), K > 0 ->
 	do_check_options(Opts);
+do_check_options([Opt={deflate_opts, M}|Opts]) when is_map(M) ->
+	case check_deflate_opts(maps:to_list(M)) of
+		ok -> do_check_options(Opts);
+		error -> {error, {options, {ws, Opt}}}
+	end;
+do_check_options([Opt={deflate_opts, L=[_|_]}|Opts]) when is_list(L) ->
+	case lists:all(fun
+			(M) when is_map(M) -> check_deflate_opts(maps:to_list(M)) =:= ok;
+			(_) -> false
+		end, L)
+	of
+		true -> do_check_options(Opts);
+		false -> {error, {options, {ws, Opt}}}
+	end;
 do_check_options([Opt={protocols, L}|Opts]) when is_list(L) ->
 	case lists:usort(lists:flatten([[is_binary(B), is_atom(M)] || {B, M} <- L])) of
 		[true] -> do_check_options(Opts);
@@ -97,6 +112,53 @@ do_check_options([{user_opts, _}|Opts]) ->
 	do_check_options(Opts);
 do_check_options([Opt|_]) ->
 	{error, {options, {ws, Opt}}}.
+
+check_deflate_opts([]) ->
+	ok;
+check_deflate_opts([{server_context_takeover, T}|Opts])
+		when T =:= takeover; T =:= no_takeover ->
+	check_deflate_opts(Opts);
+check_deflate_opts([{client_context_takeover, T}|Opts])
+		when T =:= takeover; T =:= no_takeover ->
+	check_deflate_opts(Opts);
+check_deflate_opts([{server_max_window_bits, N}|Opts])
+		when is_integer(N), N >= 8, N =< 15 ->
+	check_deflate_opts(Opts);
+check_deflate_opts([{client_max_window_bits, no_value}|Opts]) ->
+	check_deflate_opts(Opts);
+check_deflate_opts([{client_max_window_bits, N}|Opts])
+		when is_integer(N), N >= 8, N =< 15 ->
+	check_deflate_opts(Opts);
+check_deflate_opts(_) ->
+	error.
+
+deflate_offer(WsOpts) ->
+	case maps:get(deflate_opts, WsOpts, undefined) of
+		undefined ->
+			<<"permessage-deflate; client_max_window_bits; server_max_window_bits=15">>;
+		Map when is_map(Map) ->
+			offer_for(Map);
+		[_|_] = Offers ->
+			iolist_to_binary(lists:join(<<", ">>,
+				[offer_for(M) || M <- Offers]))
+	end.
+
+offer_for(DeflateOpts) ->
+	Params = lists:filtermap(fun deflate_param/1, maps:to_list(DeflateOpts)),
+	iolist_to_binary([<<"permessage-deflate">>|Params]).
+
+deflate_param({server_context_takeover, no_takeover}) ->
+	{true, <<"; server_no_context_takeover">>};
+deflate_param({client_context_takeover, no_takeover}) ->
+	{true, <<"; client_no_context_takeover">>};
+deflate_param({server_max_window_bits, N}) when is_integer(N) ->
+	{true, <<"; server_max_window_bits=", (integer_to_binary(N))/binary>>};
+deflate_param({client_max_window_bits, no_value}) ->
+	{true, <<"; client_max_window_bits">>};
+deflate_param({client_max_window_bits, N}) when is_integer(N) ->
+	{true, <<"; client_max_window_bits=", (integer_to_binary(N))/binary>>};
+deflate_param(_) ->
+	false.
 
 select_extensions(Headers, Extensions0, Opts) ->
 	case lists:keyfind(<<"sec-websocket-extensions">>, 1, Headers) of
