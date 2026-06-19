@@ -124,7 +124,7 @@ check_deflate_opts([{client_context_takeover, T}|Opts])
 check_deflate_opts([{server_max_window_bits, N}|Opts])
 		when is_integer(N), N >= 8, N =< 15 ->
 	check_deflate_opts(Opts);
-check_deflate_opts([{client_max_window_bits, bare}|Opts]) ->
+check_deflate_opts([{client_max_window_bits, no_value}|Opts]) ->
 	check_deflate_opts(Opts);
 check_deflate_opts([{client_max_window_bits, N}|Opts])
 		when is_integer(N), N >= 8, N =< 15 ->
@@ -153,7 +153,7 @@ deflate_param({client_context_takeover, no_takeover}) ->
 	{true, <<"; client_no_context_takeover">>};
 deflate_param({server_max_window_bits, N}) when is_integer(N) ->
 	{true, <<"; server_max_window_bits=", (integer_to_binary(N))/binary>>};
-deflate_param({client_max_window_bits, bare}) ->
+deflate_param({client_max_window_bits, no_value}) ->
 	{true, <<"; client_max_window_bits">>};
 deflate_param({client_max_window_bits, N}) when is_integer(N) ->
 	{true, <<"; client_max_window_bits=", (integer_to_binary(N))/binary>>};

@@ -292,7 +292,7 @@
 	server_context_takeover => takeover | no_takeover,
 	client_context_takeover => takeover | no_takeover,
 	server_max_window_bits => 8..15,
-	client_max_window_bits => bare | 8..15
+	client_max_window_bits => no_value | 8..15
 }.
 -export_type([deflate_opts/0]).
 

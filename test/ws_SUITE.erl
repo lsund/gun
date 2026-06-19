@@ -386,9 +386,9 @@ deflate_opts_offer_builds(_) ->
 	{_, _} = binary:match(Offer2, <<"client_max_window_bits=12">>),
 	{_, _} = binary:match(Offer2, <<"server_max_window_bits=10">>),
 	Offer3 = gun_ws:deflate_offer(
-		#{deflate_opts => #{client_max_window_bits => bare}}),
+		#{deflate_opts => #{client_max_window_bits => no_value}}),
 	{_, _} = binary:match(Offer3, <<"client_max_window_bits">>),
-	%% A bare client_max_window_bits has no '=' after it.
+	%% A client_max_window_bits with no value has no '=' after it.
 	nomatch = binary:match(Offer3, <<"client_max_window_bits=">>),
 	%% takeover (default) is omitted from the offer.
 	<<"permessage-deflate">> = gun_ws:deflate_offer(
@@ -400,7 +400,7 @@ deflate_opts_offer_builds(_) ->
 	OfferList = gun_ws:deflate_offer(
 		#{deflate_opts => [
 			#{server_max_window_bits => 10},
-			#{client_max_window_bits => bare}]}),
+			#{client_max_window_bits => no_value}]}),
 	{0, _} = binary:match(OfferList, <<"permessage-deflate">>),
 	{_, _} = binary:match(OfferList, <<", permessage-deflate">>),
 	{_, _} = binary:match(OfferList, <<"server_max_window_bits=10">>),
@@ -422,7 +422,7 @@ deflate_opts_check_options(_) ->
 			client_max_window_bits => 8}}),
 	ok = gun_ws:check_options(#{deflate_opts => #{}}),
 	ok = gun_ws:check_options(
-		#{deflate_opts => #{client_max_window_bits => bare}}),
+		#{deflate_opts => #{client_max_window_bits => no_value}}),
 	%% Reject the legacy boolean form.
 	{error, {options, {ws, {deflate_opts, _}}}}
 		= gun_ws:check_options(
@@ -456,7 +456,7 @@ deflate_opts_check_options(_) ->
 	ok = gun_ws:check_options(
 		#{deflate_opts => [
 			#{server_max_window_bits => 10},
-			#{client_max_window_bits => bare}]}),
+			#{client_max_window_bits => no_value}]}),
 	%% Empty list is rejected.
 	{error, {options, {ws, {deflate_opts, _}}}}
 		= gun_ws:check_options(#{deflate_opts => []}),
@@ -491,12 +491,12 @@ compress_with_multiple_offers(Config) ->
 		"server pick one. Round-trip a few echo frames over the "
 		"negotiated extension."),
 	%% Two offers: a constrained one first (preferred), and a
-	%% permissive bare offer as a fallback.
+	%% permissive no-value offer as a fallback.
 	do_compress_roundtrip(Config, [
 		#{server_max_window_bits => 10,
-			client_max_window_bits => bare,
+			client_max_window_bits => no_value,
 			server_context_takeover => no_takeover},
-		#{client_max_window_bits => bare}
+		#{client_max_window_bits => no_value}
 	]).
 
 do_compress_roundtrip(Config, DeflateOpts) ->
